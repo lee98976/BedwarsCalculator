@@ -99,16 +99,16 @@
   </section>
 
   <section class="card explain">
-    <strong>How the comparison works:</strong> hit advantage = opponent's hits to kill you − your hits to kill them. A positive value is green because you need fewer hits. A negative value is red because the opponent needs fewer hits. The survivor estimate assumes both players attack at the same rate and the winner lands the finishing hit before taking another hit, so the winner receives one fewer hit than they deal. This compares hit counts only; it does not account for attack speed, first hit, knockback, critical hits, healing, executes, special weapons, active abilities, or player skill. Kit support is limited to effects that directly modify sword damage, HP, damage reduction, or a predictable shield. Warrior shield decay during Final Stand is ignored, so the result assumes attacks land immediately.
+    <strong>How the comparison works:</strong> hit advantage = opponent's hits to kill you − your hits to kill them. A positive value is green because you need fewer hits. A negative value is red because the opponent needs fewer hits. The survivor estimate assumes both players attack at the same rate and averages the two possible final-hit orders: the winner either lands the finishing blow before being hit again or immediately after receiving one more hit. For Hannah, the sword hit that first leaves the target strictly below the execute threshold is itself the finishing hit; Execute has no added delay or action cost. It does not account for attack speed, first hit, knockback, critical hits, healing, special weapons, other active abilities, or player skill. Kit support is limited to effects that directly modify sword damage, HP, damage reduction, a predictable shield, or Hannah’s fixed execute threshold. Warrior shield decay during Final Stand is ignored, so the result assumes attacks land immediately. Hannah is modeled as executing instantly once the target drops strictly below 25% / 31% / 37% / 43% HP. Landing exactly on the threshold does not trigger Execute.
   </section>
 
-  <footer>Kit models: Aery has 90 base HP and uses the supplied butterfly formula f(x) = 2 + Σ[n=1..x] log base (25 + 2n²/5) of 25 as bonus raw melee damage. Silas gains 1% damage reduction per stack up to 20%. Warrior Final Stand grants shield based on armor tier and current grit: 15 leather, 20 iron, 40 diamond, or 50 emerald at 100% grit; no armor gives no shield. Shield decay and healing after a Final Stand kill are not modeled.<br><br>Standard values: swords 20 / 25 / 30 / 42 / 55 damage; armor reduction 0% / 36% / 56% / 76% / 84%; Damage tiers 0% / 5% / 10% / 20%; Armor Protection tiers 0% / 10% / 20% / 30%.</footer>
+  <footer>Kit models: Aery has 90 base HP and uses the supplied butterfly formula f(x) = 2 + Σ[n=1..x] log base (25 + 2n²/5) of 25 as bonus raw melee damage. Hannah instantly executes below 25% health, increasing by 6 percentage points per stack up to 43%; equality does not trigger it. Silas gains 1% damage reduction per stack up to 20%. Warrior Final Stand grants shield based on armor tier and current grit: 15 leather, 20 iron, 40 diamond, or 50 emerald at 100% grit; no armor gives no shield. Shield decay and healing after a Final Stand kill are not modeled.<br><br>Standard values: swords 20 / 25 / 30 / 42 / 55 damage; armor reduction 0% / 36% / 56% / 76% / 84%; Damage tiers 0% / 5% / 10% / 20%; Armor Protection tiers 0% / 10% / 20% / 30%.</footer>
 </main>
 <script>
 const swords={"Wood Sword":20,"Stone Sword":25,"Iron Sword":30,"Diamond Sword":42,"Emerald Sword":55};
 const armors={"No Armor":0,"Leather Armor":.36,"Iron Armor":.56,"Diamond Armor":.76,"Emerald Armor":.84};
 const damageTiers=[0,.05,.10,.20], protectionTiers=[0,.10,.20,.30];
-const kits={"None":"No direct stat modifier","Aery":"Formula-based butterfly melee damage + 90 base HP","Silas":"1% damage reduction per stack (max 20)","Warrior":"Final Stand shield based on armor and grit"};
+const kits={"None":"No direct stat modifier","Aery":"Formula-based butterfly melee damage + 90 base HP","Hannah":"Execute enemies below a stack-based health threshold","Silas":"1% damage reduction per stack (max 20)","Warrior":"Final Stand shield based on armor and grit"};
 const warriorShieldCaps={"No Armor":0,"Leather Armor":15,"Iron Armor":20,"Diamond Armor":40,"Emerald Armor":50};
 const $=id=>document.getElementById(id);
 function addOptions(select,entries){for(const [value,text] of entries){const o=document.createElement('option');o.value=value;o.textContent=text;select.appendChild(o)}}
@@ -124,6 +124,7 @@ $('yourSword').value='Iron Sword';$('yourArmor').value='Iron Armor';$('oppSword'
 function kitSetting(prefix){
  const kit=$(prefix+'Kit').value, box=$(prefix+'KitSetting');
  if(kit==='Aery') box.innerHTML=`<label for="${prefix}KitValue">Spirit butterflies</label><input id="${prefix}KitValue" type="number" min="0" max="10000" value="0">`;
+ else if(kit==='Hannah') box.innerHTML=`<label for="${prefix}KitValue">Execute stacks</label><select id="${prefix}KitValue"><option value="0">0 — Execute at 25%</option><option value="1">1 — Execute at 31%</option><option value="2">2 — Execute at 37%</option><option value="3">3 — Execute at 43%</option></select>`;
  else if(kit==='Silas') box.innerHTML=`<label for="${prefix}KitValue">Silas stacks</label><input id="${prefix}KitValue" type="number" min="0" max="20" value="0">`;
  else if(kit==='Warrior') box.innerHTML=`<label for="${prefix}KitValue">Current grit (%)</label><input id="${prefix}KitValue" type="number" min="0" max="100" step="1" value="100">`;
  else {box.innerHTML='<label>Kit setting</label><input value="No extra setting" disabled>'}
@@ -145,6 +146,11 @@ function kitData(prefix){
    flatDamage=aeryBonus(butterflies);
    description=`+${clean(flatDamage)} raw melee damage (${butterflies} butterflies)`;
  }
+ if(kit==='Hannah'){
+   const stacks=Math.min(3,Math.max(0,Math.floor(val)));
+   const threshold=.25+.06*stacks;
+   description=`Execute at ${Math.round(threshold*100)}% health (${stacks} stack${stacks===1?'':'s'})`;
+ }
  if(kit==='Silas'){
    const stacks=Math.min(20,Math.max(0,val));
    extraReduction=stacks/100;
@@ -156,7 +162,7 @@ function kitData(prefix){
    shield=cap*(grit/100);
    description=cap?`${clean(shield)} Final Stand shield (${clean(grit)}% grit; ${cap} max)`:'Final Stand does not activate without armor';
  }
- return {kit,flatDamage,extraReduction,shield,description};
+ return {kit,flatDamage,extraReduction,shield,description,executeThreshold:kit==='Hannah' ? .25+.06*Math.min(3,Math.max(0,Math.floor(val))) : 0};
 }
 function attack(attackerPrefix,defenderPrefix){
  const swordName=$(attackerPrefix+'Sword').value, armorName=$(defenderPrefix+'Armor').value;
@@ -168,12 +174,25 @@ function attack(attackerPrefix,defenderPrefix){
  const boosted=rawWithKit*(1+damageBoost);
  const exact=boosted*(1-armorReduction)*(1-protectionBoost)*(1-defenderKit.extraReduction);
  const perHit=Math.max(1,Math.ceil(exact-1e-10));
- const healthHits=Math.ceil(hp/perHit);
- const shieldHits=defenderKit.shield>0?Math.ceil(defenderKit.shield/perHit):0;
- const hits=healthHits+shieldHits;
- const remaining=Math.max(0,hp-perHit*(healthHits-1));
+ const normalHealthHits=Math.ceil(hp/perHit);
+ let healthHits=normalHealthHits, shieldHits=defenderKit.shield>0?Math.ceil(defenderKit.shield/perHit):0;
+ let executeUsed=false, swordHitsBeforeExecute=null;
+ if(attackerKit.kit==='Hannah'){
+   const executeHp=hp*attackerKit.executeThreshold;
+   // Smallest integer k such that hp - k*perHit < executeHp.
+   // Strict inequality matters: landing exactly on the threshold is not executable yet.
+   swordHitsBeforeExecute=Math.max(1,Math.floor((hp-executeHp)/perHit)+1);
+   // Execute is instantaneous on that same sword hit, so it adds no extra action.
+   if(swordHitsBeforeExecute<normalHealthHits+shieldHits){
+     executeUsed=true;
+     healthHits=swordHitsBeforeExecute;
+     shieldHits=0;
+   }
+ }
+ const hits=executeUsed?swordHitsBeforeExecute:healthHits+shieldHits;
+ const remaining=executeUsed?Math.max(0,hp-perHit*swordHitsBeforeExecute):Math.max(0,hp-perHit*(normalHealthHits-1));
  const totalReduction=1-(1-armorReduction)*(1-protectionBoost)*(1-defenderKit.extraReduction);
- return {swordName,armorName,hp,base,damageBoost,armorReduction,protectionBoost,boosted,exact,perHit,hits,healthHits,shieldHits,remaining,totalReduction,attackerKit,defenderKit,rawWithKit};
+ return {swordName,armorName,hp,base,damageBoost,armorReduction,protectionBoost,boosted,exact,perHit,hits,healthHits,shieldHits,remaining,totalReduction,attackerKit,defenderKit,rawWithKit,executeUsed,swordHitsBeforeExecute};
 }
 function clean(n){return n.toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')}
 
@@ -200,28 +219,30 @@ function stateAfterHits(defenderPrefix, incomingAttack, hitCount){
 function update(){
  const yours=attack('your','opp'), theirs=attack('opp','your');
  $('yourHits').textContent=yours.hits;$('oppHits').textContent=theirs.hits;
- $('yourDmg').textContent=`${yours.perHit} damage per hit`;$('oppDmg').textContent=`${theirs.perHit} damage per hit`;
+ $('yourDmg').textContent=yours.executeUsed?`${yours.swordHitsBeforeExecute} sword hit${yours.swordHitsBeforeExecute===1?'':'s'}; instant Execute on final hit`:`${yours.perHit} damage per hit`; $('oppDmg').textContent=theirs.executeUsed?`${theirs.swordHitsBeforeExecute} sword hit${theirs.swordHitsBeforeExecute===1?'':'s'}; instant Execute on final hit`:`${theirs.perHit} damage per hit`;
  const diff=theirs.hits-yours.hits, card=$('advantageCard');card.classList.remove('good','bad','even');
  $('hitDifference').textContent=diff>0?`+${diff}`:String(diff);
  if(diff>0){card.classList.add('good');$('advantageStatus').textContent='You have the advantage';$('advantageText').textContent=`You kill in ${diff} fewer hit${diff===1?'':'s'}.`;}
  else if(diff<0){card.classList.add('bad');$('advantageStatus').textContent='Opponent has the advantage';$('advantageText').textContent=`You need ${Math.abs(diff)} more hit${Math.abs(diff)===1?'':'s'} than the opponent.`;}
  else{card.classList.add('even');$('advantageStatus').textContent='Even matchup';$('advantageText').textContent='Both players need the same number of hits.';}
  if(diff>0){
-   const taken=Math.max(0,yours.hits-1);
-   const state=stateAfterHits('your',theirs,taken);
-   $('survivorResult').textContent=`You should finish with ${clean(state.hp)} HP${state.shield>0?` + ${clean(state.shield)} shield`:''} after taking ${taken} hit${taken===1?'':'s'}.`;
+   const earlyHits=Math.max(0,yours.hits-1), lateHits=yours.hits;
+   const early=stateAfterHits('your',theirs,earlyHits), late=stateAfterHits('your',theirs,lateHits);
+   const avgHp=(early.hp+late.hp)/2, avgShield=(early.shield+late.shield)/2;
+   $('survivorResult').textContent=`You should finish with an average of ${clean(avgHp)} HP${avgShield>0?` + ${clean(avgShield)} shield`:''} (${clean(early.hp)}${early.shield>0?` + ${clean(early.shield)} shield`:''} if you hit first; ${clean(late.hp)}${late.shield>0?` + ${clean(late.shield)} shield`:''} if you get hit first).`;
  }else if(diff<0){
-   const taken=Math.max(0,theirs.hits-1);
-   const state=stateAfterHits('opp',yours,taken);
-   $('survivorResult').textContent=`Opponent should finish with ${clean(state.hp)} HP${state.shield>0?` + ${clean(state.shield)} shield`:''} after taking ${taken} hit${taken===1?'':'s'}.`;
+   const earlyHits=Math.max(0,theirs.hits-1), lateHits=theirs.hits;
+   const early=stateAfterHits('opp',yours,earlyHits), late=stateAfterHits('opp',yours,lateHits);
+   const avgHp=(early.hp+late.hp)/2, avgShield=(early.shield+late.shield)/2;
+   $('survivorResult').textContent=`Opponent should finish with an average of ${clean(avgHp)} HP${avgShield>0?` + ${clean(avgShield)} shield`:''} (${clean(early.hp)}${early.shield>0?` + ${clean(early.shield)} shield`:''} if they hit first; ${clean(late.hp)}${late.shield>0?` + ${clean(late.shield)} shield`:''} if they get hit first).`;
  }else{
    $('survivorResult').textContent='No projected winner under equal attack timing.';
  }
  $('yourKitEffect').textContent=yours.attackerKit.description;$('oppKitEffect').textContent=theirs.attackerKit.description;
- $('yourBoosted').textContent=clean(yours.boosted);$('oppReduction').textContent=`${(yours.totalReduction*100).toFixed(1)}%`;$('oppShield').textContent=yours.defenderKit.shield?`${clean(yours.defenderKit.shield)} (${yours.shieldHits} extra hit${yours.shieldHits===1?'':'s'})`:'None';$('yourFinal').textContent=`${yours.perHit} (${yours.exact.toFixed(2)} exact)`;$('oppRemaining').textContent=yours.remaining;
- $('oppBoosted').textContent=clean(theirs.boosted);$('yourReduction').textContent=`${(theirs.totalReduction*100).toFixed(1)}%`;$('yourShield').textContent=theirs.defenderKit.shield?`${clean(theirs.defenderKit.shield)} (${theirs.shieldHits} extra hit${theirs.shieldHits===1?'':'s'})`:'None';$('oppFinal').textContent=`${theirs.perHit} (${theirs.exact.toFixed(2)} exact)`;$('yourRemaining').textContent=theirs.remaining;
- $('yourFormula').textContent=`ceil((${yours.base} + ${clean(yours.attackerKit.flatDamage)}) × ${clean(1+yours.damageBoost)} × ${clean(1-yours.armorReduction)} × ${clean(1-yours.protectionBoost)} × ${clean(1-yours.defenderKit.extraReduction)}) = ${yours.perHit}; ${yours.healthHits} health hit${yours.healthHits===1?'':'s'} + ${yours.shieldHits} shield hit${yours.shieldHits===1?'':'s'} = ${yours.hits} total`; 
- $('oppFormula').textContent=`ceil((${theirs.base} + ${clean(theirs.attackerKit.flatDamage)}) × ${clean(1+theirs.damageBoost)} × ${clean(1-theirs.armorReduction)} × ${clean(1-theirs.protectionBoost)} × ${clean(1-theirs.defenderKit.extraReduction)}) = ${theirs.perHit}; ${theirs.healthHits} health hit${theirs.healthHits===1?'':'s'} + ${theirs.shieldHits} shield hit${theirs.shieldHits===1?'':'s'} = ${theirs.hits} total`; 
+ $('yourBoosted').textContent=clean(yours.boosted);$('oppReduction').textContent=`${(yours.totalReduction*100).toFixed(1)}%`;$('oppShield').textContent=yours.defenderKit.shield?`${clean(yours.defenderKit.shield)} (${yours.shieldHits} extra hit${yours.shieldHits===1?'':'s'})`:'None';$('yourFinal').textContent=`${yours.perHit} (${yours.exact.toFixed(2)} exact)`;$('oppRemaining').textContent=yours.executeUsed?`${clean(yours.remaining)} HP → Execute`:yours.remaining;
+ $('oppBoosted').textContent=clean(theirs.boosted);$('yourReduction').textContent=`${(theirs.totalReduction*100).toFixed(1)}%`;$('yourShield').textContent=theirs.defenderKit.shield?`${clean(theirs.defenderKit.shield)} (${theirs.shieldHits} extra hit${theirs.shieldHits===1?'':'s'})`:'None';$('oppFinal').textContent=`${theirs.perHit} (${theirs.exact.toFixed(2)} exact)`;$('yourRemaining').textContent=theirs.executeUsed?`${clean(theirs.remaining)} HP → Execute`:theirs.remaining;
+ $('yourFormula').textContent=`ceil((${yours.base} + ${clean(yours.attackerKit.flatDamage)}) × ${clean(1+yours.damageBoost)} × ${clean(1-yours.armorReduction)} × ${clean(1-yours.protectionBoost)} × ${clean(1-yours.defenderKit.extraReduction)}) = ${yours.perHit}; ${yours.executeUsed?`${yours.swordHitsBeforeExecute} sword hit${yours.swordHitsBeforeExecute===1?'':'s'}; final hit crosses below execute threshold` :`${yours.healthHits} health hit${yours.healthHits===1?'':'s'} + ${yours.shieldHits} shield hit${yours.shieldHits===1?'':'s'} = ${yours.hits} total`}`; 
+ $('oppFormula').textContent=`ceil((${theirs.base} + ${clean(theirs.attackerKit.flatDamage)}) × ${clean(1+theirs.damageBoost)} × ${clean(1-theirs.armorReduction)} × ${clean(1-theirs.protectionBoost)} × ${clean(1-theirs.defenderKit.extraReduction)}) = ${theirs.perHit}; ${theirs.executeUsed?`${theirs.swordHitsBeforeExecute} sword hit${theirs.swordHitsBeforeExecute===1?'':'s'}; final hit crosses below execute threshold` :`${theirs.healthHits} health hit${theirs.healthHits===1?'':'s'} + ${theirs.shieldHits} shield hit${theirs.shieldHits===1?'':'s'} = ${theirs.hits} total`}`; 
 }
 ['your','opp'].forEach(prefix=>{$(prefix+'Kit').addEventListener('change',()=>{kitSetting(prefix);update()});});
 document.querySelectorAll('select,input').forEach(el=>el.addEventListener('input',update));kitSetting('your');kitSetting('opp');update();
