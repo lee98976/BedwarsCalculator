@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox BedWars 1v1 Calculator</title>
+  <style>
+    :root {
+      --bg:#0e1013; --panel:#181b20; --panel2:#22262d; --text:#f5f7fa;
+      --muted:#aab1bc; --border:#343a44; --green:#45d06f; --greenSoft:rgba(69,208,111,.14);
+      --red:#ff666f; --redSoft:rgba(255,102,111,.14); --neutral:#b7bec9; --shadow:0 18px 55px rgba(0,0,0,.32);
+    }
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(circle at 8% 0%,rgba(69,208,111,.1),transparent 30rem),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    .page{width:min(1180px,calc(100% - 30px));margin:auto;padding:38px 0 48px}
+    header{margin-bottom:22px}.eyebrow{color:var(--green);text-transform:uppercase;letter-spacing:.14em;font-size:.76rem;font-weight:800;margin-bottom:8px}
+    h1{margin:0;font-size:clamp(2rem,5vw,3.7rem);line-height:1.02;letter-spacing:-.045em}.subtitle{color:var(--muted);max-width:780px;line-height:1.6;margin:14px 0 0}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}
+    .versus{display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);gap:16px;align-items:stretch}
+    .loadout{padding:22px}.loadout h2{margin:0 0 16px;font-size:1.25rem}.you h2{color:var(--green)}.opponent h2{color:var(--red)}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field.full{grid-column:1/-1}
+    label{display:block;color:var(--muted);font-size:.77rem;font-weight:800;letter-spacing:.045em;text-transform:uppercase;margin-bottom:7px}
+    select,input{width:100%;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:0;padding:12px;font:inherit;outline:none}select:focus,input:focus{border-color:var(--green)}
+    .vs{display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:950;color:var(--muted);letter-spacing:-.05em}
+    .results{margin-top:18px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}.result-card{padding:22px;text-align:center}.result-label{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;font-weight:850}.big{font-size:clamp(3rem,7vw,5.2rem);line-height:1;font-weight:950;letter-spacing:-.07em;margin:10px 0 6px}.small{color:var(--muted);line-height:1.45}
+    .advantage{display:flex;flex-direction:column;justify-content:center;min-height:190px;border-width:2px}.advantage.good{border-color:var(--green);background:var(--greenSoft)}.advantage.bad{border-color:var(--red);background:var(--redSoft)}.advantage.even{border-color:var(--border)}
+    .advantage.good .big,.advantage.good .status{color:var(--green)}.advantage.bad .big,.advantage.bad .status{color:var(--red)}.status{font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+    .details{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.detail{padding:20px}.detail h3{margin:0 0 14px;font-size:1rem}.stats{display:grid;gap:9px}.stat{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--border);padding:9px 0}.stat span{color:var(--muted)}.formula{margin-top:14px;padding:13px;background:#111318;border-left:4px solid var(--green);color:var(--muted);font: .82rem/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.opponent-detail .formula{border-left-color:var(--red)}
+    .explain{margin-top:18px;padding:18px;color:var(--muted);line-height:1.6}.explain strong{color:var(--text)}
+    footer{margin-top:16px;color:var(--muted);font-size:.75rem;line-height:1.5}
+    @media(max-width:850px){.versus{grid-template-columns:1fr}.vs{min-height:54px}.results{grid-template-columns:1fr}.details{grid-template-columns:1fr}}
+    @media(max-width:560px){.page{width:min(100% - 18px,1180px);padding-top:24px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.loadout,.result-card,.detail,.explain{padding:16px}}
+  </style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <div class="eyebrow">Roblox BedWars</div>
+    <h1>1v1 Gear Calculator</h1>
+    <p class="subtitle">Compare your full loadout against an opponent's. The calculator shows how many hits each player needs and the difference in hits to kill.</p>
+  </header>
+
+  <section class="versus">
+    <div class="card loadout you">
+      <h2>Your gear</h2>
+      <div class="form-grid">
+        <div class="field"><label for="yourSword">Sword</label><select id="yourSword"></select></div>
+        <div class="field"><label for="yourArmor">Armor</label><select id="yourArmor"></select></div>
+        <div class="field"><label for="yourDamage">Damage upgrade</label><select id="yourDamage"></select></div>
+        <div class="field"><label for="yourProtection">Armor protection</label><select id="yourProtection"></select></div>
+        <div class="field full"><label for="yourHp">Your HP</label><input id="yourHp" type="number" min="1" max="100000" value="100" /></div>
+      </div>
+    </div>
+
+    <div class="vs">VS</div>
+
+    <div class="card loadout opponent">
+      <h2>Opponent's gear</h2>
+      <div class="form-grid">
+        <div class="field"><label for="oppSword">Sword</label><select id="oppSword"></select></div>
+        <div class="field"><label for="oppArmor">Armor</label><select id="oppArmor"></select></div>
+        <div class="field"><label for="oppDamage">Damage upgrade</label><select id="oppDamage"></select></div>
+        <div class="field"><label for="oppProtection">Armor protection</label><select id="oppProtection"></select></div>
+        <div class="field full"><label for="oppHp">Opponent HP</label><input id="oppHp" type="number" min="1" max="100000" value="100" /></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="results" aria-live="polite">
+    <div class="card result-card">
+      <div class="result-label">You need</div><div class="big" id="yourHits">—</div><div class="small">hits to kill the opponent<br><span id="yourDmg">— damage per hit</span></div>
+    </div>
+    <div class="card result-card advantage even" id="advantageCard">
+      <div class="result-label">Hit advantage</div><div class="big" id="hitDifference">0</div><div class="status" id="advantageStatus">Even matchup</div><div class="small" id="advantageText">Both players need the same number of hits.</div>
+    </div>
+    <div class="card result-card">
+      <div class="result-label">Opponent needs</div><div class="big" id="oppHits">—</div><div class="small">hits to kill you<br><span id="oppDmg">— damage per hit</span></div>
+    </div>
+  </section>
+
+  <section class="details">
+    <div class="card detail">
+      <h3>Your attack → opponent</h3><div class="stats">
+        <div class="stat"><span>Boosted sword damage</span><strong id="yourBoosted">—</strong></div>
+        <div class="stat"><span>Opponent total reduction</span><strong id="oppReduction">—</strong></div>
+        <div class="stat"><span>Final damage per hit</span><strong id="yourFinal">—</strong></div>
+        <div class="stat"><span>Opponent HP before final hit</span><strong id="oppRemaining">—</strong></div>
+      </div><div class="formula" id="yourFormula"></div>
+    </div>
+    <div class="card detail opponent-detail">
+      <h3>Opponent's attack → you</h3><div class="stats">
+        <div class="stat"><span>Boosted sword damage</span><strong id="oppBoosted">—</strong></div>
+        <div class="stat"><span>Your total reduction</span><strong id="yourReduction">—</strong></div>
+        <div class="stat"><span>Final damage per hit</span><strong id="oppFinal">—</strong></div>
+        <div class="stat"><span>Your HP before final hit</span><strong id="yourRemaining">—</strong></div>
+      </div><div class="formula" id="oppFormula"></div>
+    </div>
+  </section>
+
+  <section class="card explain">
+    <strong>How the comparison works:</strong> hit advantage = opponent's hits to kill you − your hits to kill them. A positive value is green because you need fewer hits. A negative value is red because the opponent needs fewer hits. This compares hit counts only; it does not account for attack speed, first hit, knockback, critical hits, healing, or player skill.
+  </section>
+
+  <footer>Standard values: swords 20 / 25 / 30 / 42 / 55 damage; armor reduction 0% / 36% / 56% / 76% / 84%; Damage tiers 0% / 5% / 10% / 20%; Armor Protection tiers 0% / 10% / 20% / 30%.</footer>
+</main>
+<script>
+const swords={"Wood Sword":20,"Stone Sword":25,"Iron Sword":30,"Diamond Sword":42,"Emerald Sword":55};
+const armors={"No Armor":0,"Leather Armor":.36,"Iron Armor":.56,"Diamond Armor":.76,"Emerald Armor":.84};
+const damageTiers=[0,.05,.10,.20], protectionTiers=[0,.10,.20,.30];
+const $=id=>document.getElementById(id);
+function addOptions(select,entries){for(const [value,text] of entries){const o=document.createElement('option');o.value=value;o.textContent=text;select.appendChild(o)}}
+function fillLoadout(prefix){
+ addOptions($(prefix+'Sword'),Object.keys(swords).map(n=>[n,`${n} — ${swords[n]} damage`]));
+ addOptions($(prefix+'Armor'),Object.keys(armors).map(n=>[n,`${n} — ${Math.round(armors[n]*100)}% reduction`]));
+ addOptions($(prefix+'Damage'),damageTiers.map((v,i)=>[i,`Tier ${i} — +${Math.round(v*100)}% damage`]));
+ addOptions($(prefix+'Protection'),protectionTiers.map((v,i)=>[i,`Tier ${i} — +${Math.round(v*100)}% protection`]));
+}
+fillLoadout('your');fillLoadout('opp');
+$('yourSword').value='Iron Sword';$('yourArmor').value='Iron Armor';$('oppSword').value='Iron Sword';$('oppArmor').value='Iron Armor';
+function attack(attackerPrefix,defenderPrefix){
+ const swordName=$(attackerPrefix+'Sword').value, armorName=$(defenderPrefix+'Armor').value;
+ const damageTier=Number($(attackerPrefix+'Damage').value), protectionTier=Number($(defenderPrefix+'Protection').value);
+ const hp=Math.max(1,Number($(defenderPrefix+'Hp').value)||100), base=swords[swordName], armorReduction=armors[armorName];
+ const damageBoost=damageTiers[damageTier], protectionBoost=protectionTiers[protectionTier];
+ const boosted=base*(1+damageBoost), exact=boosted*(1-armorReduction)*(1-protectionBoost);
+ const perHit=Math.max(1,Math.ceil(exact-1e-10)), hits=Math.ceil(hp/perHit), remaining=Math.max(0,hp-perHit*(hits-1));
+ const totalReduction=1-(1-armorReduction)*(1-protectionBoost);
+ return {swordName,armorName,hp,base,damageBoost,armorReduction,protectionBoost,boosted,exact,perHit,hits,remaining,totalReduction};
+}
+function clean(n){return n.toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')}
+function update(){
+ const yours=attack('your','opp'), theirs=attack('opp','your');
+ $('yourHits').textContent=yours.hits;$('oppHits').textContent=theirs.hits;
+ $('yourDmg').textContent=`${yours.perHit} damage per hit`;$('oppDmg').textContent=`${theirs.perHit} damage per hit`;
+ const diff=theirs.hits-yours.hits, card=$('advantageCard');card.classList.remove('good','bad','even');
+ $('hitDifference').textContent=diff>0?`+${diff}`:String(diff);
+ if(diff>0){card.classList.add('good');$('advantageStatus').textContent='You have the advantage';$('advantageText').textContent=`You kill in ${diff} fewer hit${diff===1?'':'s'}.`;}
+ else if(diff<0){card.classList.add('bad');$('advantageStatus').textContent='Opponent has the advantage';$('advantageText').textContent=`You need ${Math.abs(diff)} more hit${Math.abs(diff)===1?'':'s'} than the opponent.`;}
+ else{card.classList.add('even');$('advantageStatus').textContent='Even matchup';$('advantageText').textContent='Both players need the same number of hits.';}
+ $('yourBoosted').textContent=clean(yours.boosted);$('oppReduction').textContent=`${(yours.totalReduction*100).toFixed(1)}%`;$('yourFinal').textContent=`${yours.perHit} (${yours.exact.toFixed(2)} exact)`;$('oppRemaining').textContent=yours.remaining;
+ $('oppBoosted').textContent=clean(theirs.boosted);$('yourReduction').textContent=`${(theirs.totalReduction*100).toFixed(1)}%`;$('oppFinal').textContent=`${theirs.perHit} (${theirs.exact.toFixed(2)} exact)`;$('yourRemaining').textContent=theirs.remaining;
+ $('yourFormula').textContent=`ceil(${yours.base} × ${clean(1+yours.damageBoost)} × ${clean(1-yours.armorReduction)} × ${clean(1-yours.protectionBoost)}) = ${yours.perHit}; ceil(${yours.hp} ÷ ${yours.perHit}) = ${yours.hits} hits`;
+ $('oppFormula').textContent=`ceil(${theirs.base} × ${clean(1+theirs.damageBoost)} × ${clean(1-theirs.armorReduction)} × ${clean(1-theirs.protectionBoost)}) = ${theirs.perHit}; ceil(${theirs.hp} ÷ ${theirs.perHit}) = ${theirs.hits} hits`;
+}
+document.querySelectorAll('select,input').forEach(el=>el.addEventListener('input',update));update();
+</script>
+</body>
+</html>
